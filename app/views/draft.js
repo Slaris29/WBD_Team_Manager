@@ -43,7 +43,12 @@ function Pool() {
     return true;
   }).map(p => ({ p, st: statsOf(p) })).sort((a, b) => {
     if (sort === 'rating') return (b.p.rating - a.p.rating) || (b.p.favorite - a.p.favorite) || a.p.name.localeCompare(b.p.name);
+    const tb = (x) => ((x.st.bat?.line?.PA ?? 0) < 20 ? 1 : 0), tp = (x) => ((x.st.pit?.line?.IP ?? 0) < 5 ? 1 : 0);
+    if (sort === 'bat' || sort === 'ops') { if (tb(a) !== tb(b)) return tb(a) - tb(b); }
+    if (sort === 'pit' || sort === 'era') { if (tp(a) !== tp(b)) return tp(a) - tp(b); }
     if (sort === 'bat') return (b.st.bat?.ovr ?? -1) - (a.st.bat?.ovr ?? -1);
+    if (sort === 'ops') return (b.st.bat?.line?.OPS ?? -1) - (a.st.bat?.line?.OPS ?? -1);
+    if (sort === 'era') return (a.st.pit?.line?.ERA ?? 99) - (b.st.pit?.line?.ERA ?? 99);
     if (sort === 'pit') return (b.st.pit?.ovr ?? -1) - (a.st.pit?.ovr ?? -1);
     return a.p.name.localeCompare(b.p.name);
   }), [s, q, pos, only, sort]);
@@ -56,7 +61,7 @@ function Pool() {
       <input class="input" placeholder="이름·태그 검색" value=${q} onInput=${e => setQ(e.target.value)} style="width:160px" />
       <select class="input" value=${pos} onChange=${e => setPos(e.target.value)}><option value="">전 포지션</option>${POSITIONS.map(x => html`<option>${x}</option>`)}</select>
       <select class="input" value=${only} onChange=${e => setOnly(e.target.value)}><option value="free">미지명만</option><option value="all">전체</option><option value="fav">관심 선수</option></select>
-      <select class="input" value=${sort} onChange=${e => setSort(e.target.value)}><option value="rating">내 평가순</option><option value="bat">분석기 타격 OVR순</option><option value="pit">분석기 투구 OVR순</option><option value="name">이름순</option></select>
+      <select class="input" value=${sort} onChange=${e => setSort(e.target.value)}><option value="rating">내 평가순</option><option value="bat">타격 OVR순</option><option value="ops">OPS순</option><option value="pit">투구 OVR순</option><option value="era">ERA순</option><option value="name">이름순</option></select>
       <span class="muted small">${rows.length}명</span><div class="grow"></div>
       <button class="btn sm" onClick=${() => setEdit('new')}>+ 선수</button>
     </div>
@@ -66,7 +71,7 @@ function Pool() {
         <${Photo} p=${p} size=${34} />
         <div class="grow" style="cursor:pointer" onClick=${() => setDetail(p)}>
           <div class="row gap6 wrap"><b>${p.name}</b>${(p.pos || []).map((x, j) => html`<${Pos} p=${x} dim=${j > 0} />`)}${p.section && html`<span class="pill">${p.section}</span>`}${(p.tags || []).map(tg => html`<span class="pill">#${tg}</span>`)}</div>
-          <div><${IntelMini} player=${p} />${p.memo && html`<span class="small"> · ${p.memo.slice(0, 40)}</span>`}</div>
+          <${IntelMini} player=${p} rich />${p.memo && html`<div class="small">${p.memo.slice(0, 60)}</div>`}
         </div>
         <${Stars} value=${p.rating} onChange=${v => update(x => { x.players[p.id].rating = v; })} />
         ${pk ? html`<span class="small" style=${`color:${t?.color}`}>${t?.name} ${pk.round ? pk.round + 'R' : ''}</span>`

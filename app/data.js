@@ -84,6 +84,8 @@ export function seasonHistory(player, kind) {
   if (cur) res.push({ label: (hist || []).find(h => h.key === key)?.label || '이번 시즌', d: cur, current: true });
   return res;
 }
+export const seasonList = () => (hist || []).map(h => ({ key: h.key, label: h.label, current: h.key === curKey() }));
+export const careerOf = (player, kind) => findIn(snaps.career, player, kind);
 // 해체 분석 요약 (data/reports.json)
 export function reportOf(player) {
   if (!repIdx || !player) return null;
@@ -94,9 +96,7 @@ export function reportOf(player) {
 export function loadAnalytics() { return Promise.all([loadCareer(), loadSeason()]); }
 
 // 지금 화면에 쓸 기준: 'season'(기본) 또는 'career'
-// 드래프트 화면은 늘 통산으로 본다.
-export const scopeLocked = () => (typeof location !== 'undefined' && location.hash.startsWith('#/draft'));
-export const getScope = () => (scopeLocked() || getState().meta?.statScope === 'career' ? 'career' : 'season');
+export const getScope = () => (getState().meta?.statScope === 'career' ? 'career' : 'season');
 const snapOf = (scope) => (scope === 'career' ? snaps.career : (snaps.season || snaps.career));
 
 export function useAnalytics() {
@@ -144,6 +144,10 @@ export function analyzerNames(player) {
 // 선수 기록. 이번 시즌 기준일 때 시즌 기록이 없는 쪽(타격/투구)은 통산으로 채우고 career 표시를 붙인다.
 export function statsOf(player, scope) {
   scope = scope || getScope();
+  if (scope.startsWith('h:')) { // 특정 시즌만 (대체 없음)
+    const h = (hist || []).find(x => x.key === scope.slice(2)); const n = analyzerNames(player);
+    return { bat: findIn(h?.data, player, 'bat'), pit: findIn(h?.data, player, 'pit'), bName: n.b, pName: n.p, basis: h?.label };
+  }
   const c = lookup('career', player);
   const car = { bat: c.b ? snaps.career.batters[c.b] : null, pit: c.p ? snaps.career.pitchers[c.p] : null };
   if (scope === 'career' || !snaps.season) return { ...car, bName: c.b, pName: c.p, batCareer: scope !== 'career' && !!car.bat, pitCareer: scope !== 'career' && !!car.pit };

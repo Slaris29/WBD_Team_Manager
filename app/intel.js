@@ -1,6 +1,6 @@
 // 선수 정보 카드: 분석기 기록(강점·약점·공략) + 내 메모·리포트 링크
 import { html, useState } from '../vendor/htm-preact.mjs';
-import { statsOf, analyzerLink, getScope, reportOf, seasonHistory } from './data.js';
+import { statsOf, analyzerLink, getScope, reportOf, seasonHistory, seasonList, careerOf } from './data.js';
 import { changesOf } from './trend.js';
 import { getState, update } from './store.js';
 import { Photo, Pos, Grade, fmt3, fmt1 } from './ui.js';
@@ -39,8 +39,8 @@ const repLine = (d, n = 4) => (d.scout?.repertoire || []).slice(0, n).map(r => `
 const handLine = (d, kind) => { const h = d.hand; if (!h || (!h.vsL && !h.vsR)) return ''; const w = kind === 'bat' ? '투' : '타'; const f = (x) => (x ? `${fmt3(x.AVG)} (${x.PA}타석)` : '-'); return `좌${w} 상대 ${f(h.vsL)} · 우${w} 상대 ${f(h.vsR)}`; };
 
 // 지난 시즌 대비 달라진 점
-export function Changes({ player, kind, max = 6, compact = false }) {
-  if (getScope() === 'career') return null;
+export function Changes({ player, kind, max = 6, compact = false, always = false }) {
+  if (!always && getScope() === 'career') return null;
   const c = changesOf(player, kind);
   if (!c || (!c.items.length && compact)) return null;
   return html`<div class="changes">
@@ -51,11 +51,12 @@ export function Changes({ player, kind, max = 6, compact = false }) {
 }
 // 시즌별 기록 흐름 표
 export function SeasonFlow({ player, kind }) {
-  const h = seasonHistory(player, kind);
-  if (h.length < 2) return null;
-  const cols = COLS[kind].filter(c => (kind === 'bat' ? ['PA', 'BA', 'OPS', 'HR', 'K', 'wRCplus'] : ['IP', 'ERA', 'WHIP', 'K', 'BB', 'HR']).includes(c[0]));
-  return html`<div class="mt6"><div class="sec-l">시즌별 흐름</div><table class="tbl stat small"><tr><th>시즌</th>${kind === 'pit' ? html`<th>유형</th>` : ''}${cols.map(c => html`<th class="num">${c[1]}</th>`)}</tr>
-    ${h.map(x => html`<tr class=${x.current ? 'me' : ''}><td>${x.label}</td>${kind === 'pit' ? html`<td class="muted">${(x.d.scout?.arch || '').split('—')[0]}</td>` : ''}${cols.map(c => html`<td class="num">${cell(x.d.line, c)}</td>`)}</tr>`)}</table></div>`;
+  const h = seasonHistory(player, kind); const car = careerOf(player, kind);
+  if (!h.length && !car) return null;
+  const cols = COLS[kind].filter(c => (kind === 'bat' ? ['PA', 'BA', 'OBP', 'SLG', 'OPS', 'HR', 'BB', 'K', 'wRCplus'] : ['IP', 'ERA', 'WHIP', 'K', 'BB', 'HR', 'pitches']).includes(c[0]));
+  const row = (label, d, cls) => html`<tr class=${cls}><td>${label}</td><td class="num">${d.ovr ?? '-'}</td>${kind === 'pit' ? html`<td class="muted">${(d.scout?.arch || '').split('—')[0]}</td>` : ''}${cols.map(c => html`<td class="num">${cell(d.line, c)}</td>`)}</tr>`;
+  return html`<div class="mt6"><div class="sec-l">시즌별 흐름</div><div class="scroll-x"><table class="tbl stat small"><tr><th>시즌</th><th class="num">OVR</th>${kind === 'pit' ? html`<th>유형</th>` : ''}${cols.map(c => html`<th class="num">${c[1]}</th>`)}</tr>
+    ${h.map(x => row(x.label, x.d, x.current ? 'me' : ''))}${car && row('통산', car, 'tot')}</table></div></div>`;
 }
 // 해체 분석 요약. mode: 'vs' = 상대할 때(상대법·약점), 'own' = 우리 선수(보완점), 'full' = 전부
 export function ReportBox({ player, mode = 'vs' }) {
@@ -85,7 +86,7 @@ function Side({ kind, d, name, player, detail, career, thin }) {
     </div>
     <div class="muted small">${kind === 'bat' ? batLine(d) : pitLine(d)}</div>
     ${thin && html`<div class="small warn">이번 시즌은 아직 ${kind === 'bat' ? `${thin.PA ?? 0}타석 · 타율 ${fmt3(thin.BA)} · OPS ${fmt3(thin.OPS)}` : `${thin.IPdisp ?? '-'}이닝 · ${thin.pitches ?? 0}구 · ERA ${fmt1(thin.ERA)}`} (표본이 적어 지난 기록을 기준으로 보여 줘요)</div>`}
-    <${Changes} player=${player} kind=${kind} compact=${!detail} />
+    <${Changes} player=${player} kind=${kind} compact=${!detail} always=${detail} />
     ${kind === 'pit' && d.scout?.arch && html`<div class="small">${d.scout.arch}${d.scout.tags?.length ? ' · ' + d.scout.tags.join(' · ') : ''}</div>`}
     ${d.styles?.length > 0 && html`<div class="small muted">${d.styles.map(clean).join(' · ')}</div>`}
     ${detail && d.scout?.tools && html`<div class="row wrap gap4 mt4">${Object.entries(d.scout.tools).map(([k, t]) => html`<span title=${t.note}><${Grade} v=${t.g} label=${TOOL_KR[k] || k} /></span>`)}</div>`}
@@ -103,8 +104,12 @@ function Side({ kind, d, name, player, detail, career, thin }) {
 const TOOL_KR = { hit: '타격', power: '파워', contact: '컨택', eye: '선구', kav: '삼진회피', swing: '스윙', breaking: '변화구', twoStrike: '2S', clutch: '클러치', velo: '구속', mov: '무브', stuff: '구위', command: '커맨드', ctrl: '제구', cmd: '커맨드', hitSup: '피안타억제' };
 
 export function PlayerIntel({ player, detail = false, showMemo = true }) {
-  const { bat, pit, bName, pName, batCareer, pitCareer, batThin, pitThin } = statsOf(player);
+  const [basis, setBasis] = useState('');
+  const sc = basis || getScope();
+  const { bat, pit, bName, pName, batCareer, pitCareer, batThin, pitThin } = statsOf(player, sc);
   const [edit, setEdit] = useState(false);
+  const seasons = detail ? seasonList() : [];
+  const tabs = [...(seasons.some(x => x.current) ? [['season', '이번 시즌']] : []), ...seasons.filter(x => !x.current).reverse().map(x => ['h:' + x.key, x.label]), ['career', '통산']];
   return html`<div class="intel">
     <div class="row gap8">
       <${Photo} p=${player} size=${detail ? 52 : 40} />
@@ -112,9 +117,11 @@ export function PlayerIntel({ player, detail = false, showMemo = true }) {
         <div class="row gap6 wrap"><b class="pname">${player.name}</b>${(player.pos || []).map(p => html`<${Pos} p=${p} />`)}
           ${player.throwBat && html`<span class="muted small">${player.throwBat}</span>`}
           ${player.region && html`<span class="muted small">${player.region}</span>`}</div>
-        ${!bat && !pit && html`<div class="small muted">분석기 기록을 못 찾았어요. 선수 편집에서 '분석기 이름'을 지정해 보세요.</div>`}
+        ${!bat && !pit && !sc.startsWith('h:') && html`<div class="small muted">분석기 기록을 못 찾았어요. 선수 편집에서 '분석기 이름'을 지정해 보세요.</div>`}
       </div>
     </div>
+    ${detail && tabs.length > 1 && html`<div class="row gap8 wrap"><span class="sec-l" style="margin:0">강점·약점·공략 기준</span><div class="seg">${tabs.map(([k, l]) => html`<button class=${sc === k ? 'on' : ''} onClick=${() => setBasis(k)}>${l}</button>`)}</div>
+      ${!bat && !pit && sc.startsWith('h:') && html`<span class="small muted">이 시즌 기록이 없어요</span>`}</div>`}
     ${bat && html`<${Side} kind="bat" d=${bat} name=${bName} player=${player} detail=${detail} career=${batCareer} thin=${batThin} />`}
     ${pit && html`<${Side} kind="pit" d=${pit} name=${pName} player=${player} detail=${detail} career=${pitCareer} thin=${pitThin} />`}
     ${detail && html`<${ReportBox} player=${player} mode="full" />`}
@@ -128,11 +135,21 @@ export function PlayerIntel({ player, detail = false, showMemo = true }) {
 }
 
 // 한 줄 요약(목록용)
-export function IntelMini({ player }) {
+export function IntelMini({ player, rich = false }) {
   const { bat, pit } = statsOf(player);
-  return html`<span class="small muted">
+  const base = html`<span class="small muted">
     ${bat ? `타 ${bat.ovr ?? '-'} · OPS ${fmt3(bat.line?.OPS)}` : ''}${bat && pit ? ' │ ' : ''}${pit ? `투 ${pit.ovr ?? '-'} · ERA ${fmt1(pit.line?.ERA)}` : ''}${!bat && !pit ? '기록 없음' : ''}
   </span>`;
+  if (!rich) return base;
+  // 드래프트 목록용: 시즌별 한 줄 흐름 + 유형 + 달라짐 + 해체 분석 여부
+  const hb = seasonHistory(player, 'bat'), hp = seasonHistory(player, 'pit');
+  const big = (k) => (changesOf(player, k)?.items || []).filter(x => x.flat || x.size >= 1.6).length > 0;
+  return html`<div class="small muted">
+    ${hb.length > 0 && html`<div>타 ${hb.map((x, i) => html`${i ? ' → ' : ''}<span title=${x.label}>${x.label} <b class="tx">${fmt3(x.d.line?.OPS)}</b><span class="xs"> ${x.d.line?.PA ?? 0}타석</span></span>`)}${big('bat') ? html` <span class="pill chgd">크게 달라짐</span>` : ''}</div>`}
+    ${hp.length > 0 && html`<div>투 ${hp.map((x, i) => html`${i ? ' → ' : ''}<span>${x.label} <b class="tx">${fmt1(x.d.line?.ERA)}</b><span class="xs"> ${x.d.line?.IPdisp ?? '-'}이닝</span></span>`)} · ${(hp[hp.length - 1].d.scout?.arch || '').split('—')[0]}${big('pit') ? html` <span class="pill chgd">크게 달라짐</span>` : ''}</div>`}
+    ${!hb.length && !hp.length && base}
+    ${reportOf(player) && html`<span class="pill rep">해체 분석</span>`}
+  </div>`;
 }
 
 // 팀 강점·약점 요약

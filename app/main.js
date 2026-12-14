@@ -81,7 +81,7 @@ function App() {
     </nav>
     <div class="grow"></div>
     ${an.career && html`<div class="seg scope" title=${'선수 기록 기준: ' + an.label}>
-      <button class=${an.scope === 'season' ? 'on' : ''} disabled=${cur[0] === 'draft'} onClick=${() => update(x => { x.meta.statScope = 'season'; })}>이번 시즌</button>
+      <button class=${an.scope === 'season' ? 'on' : ''} onClick=${() => update(x => { x.meta.statScope = 'season'; })}>이번 시즌</button>
       <button class=${an.scope === 'career' ? 'on' : ''} onClick=${() => update(x => { x.meta.statScope = 'career'; })}>통산</button></div>`}
     ${s.teams.length >= 2 && html`<button class="btn sm sync" disabled=${!!sync} title=${canSync ? '분석기 경기 기록에서 결과와 투구수를 불러와요' : '설정에서 이번 시즌의 분석기 기간을 먼저 골라 주세요'} onClick=${() => (canSync ? runSync() : go('settings'))}>🔄 <span class="lb">${sync ? '읽는 중 ' + sync : '기록 동기화'}</span></button>`}
     ${s.teams.length > 0 && html`<select class="input sm myteam" value=${s.myTeam} onChange=${e => update(x => { x.myTeam = e.target.value; })} title="내 팀">
