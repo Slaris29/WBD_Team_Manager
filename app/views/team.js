@@ -3,7 +3,8 @@ import { html, useState } from '../../vendor/htm-preact.mjs';
 import { useStore, update, uid, teamById, rosterOf, roundOfDate, today, isDone } from '../store.js';
 import { statsOf } from '../data.js';
 import { gamesOf, roundIdOf, isRegular, oppOf, pitcherCandidates, roundBudget, newLineup } from '../logic.js';
-import { Card, Empty, Photo, Tabs, go, fmt1 } from '../ui.js';
+import { Card, Empty, Photo, Tabs, Modal, go, fmt1 } from '../ui.js';
+import { IntelTable, PlayerIntel } from '../intel.js';
 import { PlayerCards } from './roster.js';
 import { LineupBoard } from './board.js';
 
@@ -11,10 +12,15 @@ export function Team({ arg }) {
   const s = useStore();
   const my = teamById(s, s.myTeam);
   if (!my) return html`<${Empty}>화면 위에서 <b>⭐ 내 팀</b>을 골라 주세요.<//>`;
-  const tab = ['board', 'pitch'].includes(arg) ? arg : 'cards';
+  const tab = ['board', 'pitch', 'stats'].includes(arg) ? arg : 'cards';
+  const [detail, setDetail] = useState(null);
+  const ros = my.roster.map(id => s.players[id]).filter(Boolean);
   return html`<div>
     <div class="row gap8 wrap" style="margin-bottom:10px"><h2 style="margin:0;color:${my.color}">${my.name}</h2><span class="muted small">${my.roster.length}명</span></div>
-    <${Tabs} value=${tab} onChange=${t => go('team', t === 'cards' ? '' : t)} tabs=${[['cards', '선수'], ['board', '배치판 (라인업·뎁스)'], ['pitch', '투수 운용']]} />
+    <${Tabs} value=${tab} onChange=${t => go('team', t === 'cards' ? '' : t)} tabs=${[['cards', '선수'], ['stats', '기록'], ['board', '배치판'], ['pitch', '투수 운용']]} />
+    ${tab === 'stats' && html`<div><${Card} title="타격" right=${html`<span class="small muted">줄을 누르면 달라진 점·보완할 점이 펼쳐져요</span>`}><${IntelTable} players=${ros} side="bat" mine onDetail=${setDetail} /><//>
+      <${Card} title="투구"><${IntelTable} players=${ros} side="pit" mine onDetail=${setDetail} /><//></div>`}
+    ${detail && html`<${Modal} wide title=${detail.name} onClose=${() => setDetail(null)}><${PlayerIntel} player=${s.players[detail.id]} detail /><//>`}
     ${tab === 'cards' && html`<${PlayerCards} team=${my} />`}
     ${tab === 'board' && html`<${Presets} team=${my} />`}
     ${tab === 'pitch' && html`<${Pitching} team=${my} />`}

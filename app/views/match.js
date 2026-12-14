@@ -5,7 +5,7 @@ import { useStore, update, uid, teamById, standings, today, hasScore, isDone } f
 import { statsOf } from '../data.js';
 import { gamesOf, nextGame, resultFor, RES_KR, scoreText, roundName, roundIdOf, oppOf, record, recText, readiness, pitcherCandidates, leftBeforeGame, pitcherOutlook, lineupForGame, battingOrder, posOfPlayer, lineupText, newLineup, isRegular } from '../logic.js';
 import { Card, Empty, Photo, Modal, go, fmt1 } from '../ui.js';
-import { PlayerIntel, TeamSummary, PlayerIntelOne } from '../intel.js';
+import { PlayerIntel, TeamSummary, PlayerIntelOne, IntelTable } from '../intel.js';
 import { teamProfile } from '../teamintel.js';
 import { LineupBoard } from './board.js';
 
@@ -115,7 +115,7 @@ function Board({ s, my, g }) {
         <span class="pill">${g.home === my.id ? '홈' : '원정'}</span>
         ${g.auto && !g.manualScore && hasScore(s, g) && html`<span class="pill" title="분석기 경기 기록에서 자동으로 채운 결과">자동 기록</span>`}
         ${h2h.length > 0 && html`<span class="pill">맞대결 ${h2h.map(x => RES_KR[resultFor(s, x, my.id)]).join(' ')}</span>`}
-        <button class="btn sm" onClick=${briefing}>📋 브리핑 복사</button>
+        <button class="btn sm" onClick=${briefing}>브리핑 복사</button>
         <button class="btn sm ghost danger" onClick=${() => { if (confirm('이 경기를 지울까요?')) update(x => { x.games = x.games.filter(z => z.id !== g.id); }); }}>삭제</button>
       </div>
     </div>
@@ -157,12 +157,12 @@ function Board({ s, my, g }) {
       </div>
       <div>
         <div class="col-h">상대 · ${opp?.name || ''}</div>
-        <${Card} title="한눈에" right=${html`<a class="link small" href=${'#/league/' + (opp?.id || '')}>팀 전체 보기</a>`}>
+        <${Card} title="팀 요약" right=${html`<a class="link small" href=${'#/league/' + (opp?.id || '')}>팀 전체 보기</a>`}>
           ${prof && html`<${TeamSummary} prof=${prof} />`}
           ${oppRecent.length > 0 && html`<div class="small mt6">최근 ${oppRecent.length}경기: ${oppRecent.map(x => html`<span class=${'pill ' + resultFor(s, x, opp.id).toLowerCase()}>${RES_KR[resultFor(s, x, opp.id)]}</span> `)}</div>`}
           <textarea class="input w100 mt6" rows="2" placeholder=${(opp?.name || '') + ' 팀 메모 (성향, 주의할 점)'} value=${s.oppNotes[opp?.id] || ''} onInput=${e => update(x => { x.oppNotes[opp.id] = e.target.value; })} />
         <//>
-        <${Card} title="상대 투수 · 누가 나올까">
+        <${Card} title="상대 투수">
           ${outlook.length === 0 ? html`<div class="small muted">상대 투수 정보가 없어요</div>` : html`
           <div class="scroll-x"><table class="tbl small"><tr><th>투수</th><th class="num">남은 투구수</th><th class="num">선발</th><th>마지막 등판</th><th></th></tr>
             ${outlook.slice(0, 7).map(r => html`<tr class=${plan.oppStarter === r.p.id ? 'me' : ''}>
@@ -175,9 +175,9 @@ function Board({ s, my, g }) {
           <div class="small muted mt4">남은 투구수와 등판 기록은 경기 기록 기준이에요. "예상 선발"은 선발 횟수, 남은 투구수, 쉰 날로 추정한 값이라 참고만 해 주세요.</div>
           ${oppStarter && html`<div class="intel-side mt6"><div class="small b" style="margin-bottom:4px">${plan.oppStarter ? '예상 선발' : '추정 선발'} 공략</div><${PlayerIntelOne} player=${oppStarter.p} side="pit" max=${2} /></div>`}`}
         <//>
-        <${Card} title="상대 타선 · 이렇게 잡는다" right=${prof && prof.bats.length > 5 && html`<button class="btn sm" onClick=${() => setAllBat(!allBat)}>${allBat ? '주요 5명만' : `전원 ${prof.bats.length}명`}</button>`}>
-          ${(!prof || prof.bats.length === 0) && html`<div class="small muted">상대 타자 기록이 없어요</div>`}
-          ${prof && (allBat ? prof.bats : prof.bats.slice(0, 5)).map(r => html`<div class="intel-side" style="margin-bottom:6px;cursor:pointer" onClick=${() => setDetail(r.p)}><${PlayerIntelOne} player=${r.p} side="bat" max=${2} /></div>`)}
+        <${Card} title="상대 타선" right=${html`<span class="small muted">줄을 누르면 공략법이 펼쳐져요</span>`}>
+          ${(!prof || prof.bats.length === 0) ? html`<div class="small muted">상대 타자 기록이 없어요</div>`
+            : html`<${IntelTable} players=${prof.bats.map(r => r.p)} side="bat" onDetail=${setDetail} />`}
         <//>
       </div>
     </div>

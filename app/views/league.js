@@ -4,7 +4,7 @@ import { useStore, update, uid, teamById, standings, hasScore, today } from '../
 import { useAnalytics } from '../data.js';
 import { gamesOf, byDate, resultFor, RES_KR, scoreText, roundName, oppOf, record, recText } from '../logic.js';
 import { Card, Empty, Modal, Tabs, go } from '../ui.js';
-import { PlayerIntel, TeamSummary, PlayerIntelOne } from '../intel.js';
+import { PlayerIntel, TeamSummary, IntelTable } from '../intel.js';
 import { teamProfile } from '../teamintel.js';
 import { PlayerCards } from './roster.js';
 import { Pitching } from './team.js';
@@ -31,7 +31,7 @@ function Overview() {
   const po = s.games.some(g => g.stage === 'playoff');
   return html`<div>
     <div class="row gap8 wrap" style="margin-bottom:10px"><h2 style="margin:0">${s.season.name}</h2><span class="muted small">${s.teams.length}팀</span></div>
-    <${Tabs} value=${tab} onChange=${setTab} tabs=${[['table', '순위'], ['games', '전체 일정'], ...(po ? [['po', '플레이오프']] : [])]} />
+    <${Tabs} value=${tab} onChange=${setTab} tabs=${[['table', '순위'], ['leaders', '개인 기록'], ['games', '전체 일정'], ...(po ? [['po', '플레이오프']] : [])]} />
     ${tab === 'table' && html`<${Card}>
       ${rows.length === 0 ? html`<${Empty}>아직 팀이 없어요. 드래프트 화면에서 지명 결과로 만들거나 아래에서 직접 추가해 주세요.<//>` : html`
       <div class="scroll-x"><table class="tbl">
@@ -46,6 +46,7 @@ function Overview() {
       <div class="small muted mt6">팀을 누르면 그 팀의 강점·약점과 선수별 공략이 열려요. 정렬은 승률 → 득실차 → 승수예요.</div>`}
       <div class="row mt6"><button class="btn sm" onClick=${() => { const n = prompt('팀 이름'); if (n) go('league', addTeam(n)); }}>+ 팀 추가</button></div>
     <//>`}
+    ${tab === 'leaders' && html`<${Leaders} s=${s} />`}
     ${tab === 'games' && html`<${AllGames} s=${s} stage="regular" />`}
     ${tab === 'po' && html`<div><${Series} s=${s} /><${AllGames} s=${s} stage="playoff" /></div>`}
   </div>`;
@@ -88,6 +89,21 @@ function Series({ s }) {
     <div class="small muted">${o.wa >= 2 || o.wb >= 2 ? teamById(s, o.wa >= 2 ? o.a : o.b)?.name + ' 승리' : '3판 2선승 진행 중'}</div></div>`)}</div>`;
 }
 
+function Leaders({ s }) {
+  const [side, setSide] = useState('bat');
+  const [all, setAll] = useState(false);
+  const [detail, setDetail] = useState(null);
+  const an = useAnalytics();
+  const ids = new Set(s.teams.flatMap(t => t.roster));
+  const players = [...ids].map(id => s.players[id]).filter(Boolean);
+  return html`<${Card} title=${html`개인 기록 <span class="muted small">${an.label}</span>`} right=${html`<div class="row gap6"><div class="seg"><button class=${side === 'bat' ? 'on' : ''} onClick=${() => setSide('bat')}>타자</button><button class=${side === 'pit' ? 'on' : ''} onClick=${() => setSide('pit')}>투수</button></div>
+      <label class="small muted row gap4"><input type="checkbox" checked=${all} onChange=${e => setAll(e.target.checked)} /> 표본 적은 선수 포함</label></div>`}>
+    <${IntelTable} key=${side} players=${players} side=${side} showTeam minSample=${all ? 0 : side === 'bat' ? 30 : 10} limit=${40} defaultSort=${side === 'bat' ? 'OPS' : 'ERA'} onDetail=${setDetail} />
+    <div class="small muted mt6">제목을 누르면 그 기록으로 정렬돼요. 기본은 타자 30타석, 투수 10이닝 이상만 보여 줘요.</div>
+    ${detail && html`<${Modal} wide title=${detail.name} onClose=${() => setDetail(null)}><${PlayerIntel} player=${s.players[detail.id]} detail /><//>`}
+  <//>`;
+}
+
 function TeamPage({ team }) {
   const s = useStore();
   const an = useAnalytics();
@@ -113,11 +129,8 @@ function TeamPage({ team }) {
       <${TeamSummary} prof=${prof} />
       <textarea class="input w100 mt6" rows="2" placeholder="팀 메모 (성향, 주의할 점, 맞대결에서 본 것)" value=${s.oppNotes[team.id] || ''} onInput=${e => update(x => { x.oppNotes[team.id] = e.target.value; })} />
     <//>
-    <${Tabs} value=${tab} onChange=${setTab} tabs=${[['bat', `타자 공략 ${prof.bats.length}`], ['pit', `투수 공략 ${prof.pits.length}`], ['pitch', '투수 운용'], ['roster', `선수 ${team.roster.length}`], ['games', `경기 ${games.length}`]]} />
-    ${(tab === 'bat' || tab === 'pit') && html`<div class="grid2">
-      ${(tab === 'bat' ? prof.bats : prof.pits).map(r => html`<div class="card click" style="margin:0" onClick=${() => setDetail(r.p)}><${PlayerIntelOne} player=${r.p} side=${tab} /></div>`)}
-      ${(tab === 'bat' ? prof.bats : prof.pits).length === 0 && html`<${Empty}>기록이 연결된 선수가 없어요<//>`}
-    </div>
+    <${Tabs} value=${tab} onChange=${setTab} tabs=${[['bat', `타자 ${prof.bats.length}`], ['pit', `투수 ${prof.pits.length}`], ['pitch', '투수 운용'], ['roster', `선수 ${team.roster.length}`], ['games', `경기 ${games.length}`]]} />
+    ${(tab === 'bat' || tab === 'pit') && html`<${Card}><${IntelTable} key=${tab} players=${team.roster.map(id => s.players[id]).filter(Boolean)} side=${tab} mine=${mine} onDetail=${setDetail} /><//>
     ${none.length > 0 && html`<div class="small muted mt6">기록을 못 찾은 선수: ${none.map(r => r.p.name).join(', ')} (선수 탭에서 "분석기 이름"을 지정하면 연결돼요)</div>`}`}
     ${tab === 'pitch' && html`<${Pitching} team=${team} />`}
     ${tab === 'roster' && html`<${PlayerCards} team=${team} />`}
