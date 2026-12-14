@@ -33,7 +33,8 @@ const ch = (label, a, b, { unit = '', min, fmt = (v) => Math.round(v), better } 
 
 export function changesOf(player, kind) {
   const h = seasonHistory(player, kind);
-  const cur = h.find(x => x.current); const prev = [...h].reverse().find(x => !x.current);
+  // 이번 시즌 기록이 아직 없으면(시즌 전·드래프트) 가장 최근 두 시즌을 비교한다
+  const cur = h.find(x => x.current) || h[h.length - 1]; const prev = [...h].reverse().find(x => x !== cur);
   if (!cur || !prev) return null;
   const out = [];
   if (kind === 'pit') {

@@ -58,7 +58,7 @@ export function Settings() {
           <span class="small muted">${s.meta?.lastSync ? '마지막: ' + s.meta.lastSync.slice(0, 16).replace('T', ' ') : '아직 안 함'}</span></div>
         <div class="small muted mt6">분석기 저장소에 경기 파일이 올라오면, 선수 이름으로 어느 팀 경기인지 찾아서 점수와 투수별 투구수를 넣어요. 손으로 고친 점수는 덮어쓰지 않아요.</div>
         <hr />
-        <div class="small"><b>선수 기록 (강점·약점·공략법)</b> <span class="muted">화면 위 "이번 시즌 / 통산"으로 바꿔 볼 수 있고, 드래프트 화면은 늘 통산이에요.</span></div>
+        <div class="small"><b>선수 기록 (강점·약점·공략법)</b> <span class="muted">화면 위 "이번 시즌 / 통산"으로 바꿔 볼 수 있고, 선수 전체 정보 창에서는 시즌별로 골라 볼 수 있어요.</span></div>
         ${[['season', '이번 시즌', an.season], ['career', '통산', an.career]].map(([k, name, a]) => html`<div class="mt6">
           <div class="small">${name}: <b>${a ? a.label : k === 'season' ? '없음 (통산으로 대신 보여 줘요)' : '없음'}</b> ${a && html`<span class="muted">(타자 ${Object.keys(a.batters || {}).length} · 투수 ${Object.keys(a.pitchers || {}).length} · 경기 ${(a.games || []).length}${a._source === 'import' ? ' · 내가 가져온 파일' : ' · 사이트 기본'})</span>`}</div>
           <div class="row gap6 wrap mt4">

@@ -167,3 +167,5 @@ textarea.input{resize:vertical}
 @media(max-width:760px){.scope{order:3}.tbl.stat td,.tbl.stat th{padding:6px 6px}}
 .scope button{white-space:nowrap}.cols2>div{min-width:0}.card{min-width:0}
 @media(max-width:760px){.scope button{padding:4px 7px;font-size:11px}.top{flex-wrap:wrap}}
+.tx{color:var(--tx)}.pill.rep{background:#6366f122;color:#c7d2fe}
+.tbl.stat tr.tot td{border-top:1px solid var(--bd);font-weight:600;color:var(--mu)}
