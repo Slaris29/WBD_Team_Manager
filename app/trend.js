@@ -41,24 +41,24 @@ export function changesOf(player, kind) {
     const a = pitFacts(prev.d), b = pitFacts(cur.d);
     if (a.n < 80 || b.n < 80) return { prev: prev.label, cur: cur.label, items: [], thin: true };
     if (a.arch && b.arch && a.arch !== b.arch) out.push({ label: '유형', text: `${a.arch} → ${b.arch}`, size: 9, tone: '', flat: true });
-    const mix = [...new Set([...Object.keys(a.mix), ...Object.keys(b.mix)])].map(p => ch(p, a.mix[p] || 0, b.mix[p] || 0, { unit: '%', min: 8 })).filter(Boolean).sort((x, y) => y.size - x.size).slice(0, 3);
-    out.push(ch('존 투구율', a.zone, b.zone, { unit: '%', min: 5 }), ...mix,
-      ch('초구 스트라이크', a.first, b.first, { unit: '%', min: 8 }),
-      ch('직구 구속', a.velo, b.velo, { unit: 'km', min: 1.5, fmt: v => v.toFixed(1), better: 'up' }),
-      ch('헛스윙', a.whiff, b.whiff, { unit: '%', min: 5, better: 'up' }),
-      ch('삼진율', a.kpct, b.kpct, { unit: '%', min: 5, better: 'up' }),
-      ch('ERA', a.era, b.era, { min: 1, fmt: v => v.toFixed(2), better: 'down' }));
+    const mix = [...new Set([...Object.keys(a.mix), ...Object.keys(b.mix)])].map(p => ch(p, a.mix[p] || 0, b.mix[p] || 0, { unit: '%', min: 12 })).filter(Boolean).sort((x, y) => y.size - x.size).slice(0, 3);
+    out.push(ch('존 투구율', a.zone, b.zone, { unit: '%', min: 7 }), ...mix,
+      ch('초구 스트라이크', a.first, b.first, { unit: '%', min: 12 }),
+      ch('직구 구속', a.velo, b.velo, { unit: 'km', min: 2.5, fmt: v => v.toFixed(1), better: 'up' }),
+      ch('헛스윙', a.whiff, b.whiff, { unit: '%', min: 8, better: 'up' }),
+      ch('삼진율', a.kpct, b.kpct, { unit: '%', min: 8, better: 'up' }),
+      ch('ERA', a.era, b.era, { min: 1.5, fmt: v => v.toFixed(2), better: 'down' }));
   } else {
     const a = batFacts(prev.d), b = batFacts(cur.d);
     if (a.n < 20 || b.n < 20) return { prev: prev.label, cur: cur.label, items: [], thin: true };
-    out.push(ch('OPS', a.ops, b.ops, { min: 0.15, fmt: f3, better: 'up' }),
-      ch('홈런 비율', a.hrpct, b.hrpct, { unit: '%', min: 3, fmt: v => v.toFixed(1), better: 'up' }),
-      ch('삼진율', a.kpct, b.kpct, { unit: '%', min: 6, better: 'down' }),
-      ch('존 밖 스윙', a.chase, b.chase, { unit: '%', min: 8, better: 'down' }),
-      ch('존 안 스윙', a.zsw, b.zsw, { unit: '%', min: 8 }),
-      ch('초구 스윙', a.first, b.first, { unit: '%', min: 10 }),
-      ch('파워', a.power, b.power, { min: 8, better: 'up' }),
-      ch('컨택', a.contact, b.contact, { min: 8, better: 'up' }));
+    out.push(ch('OPS', a.ops, b.ops, { min: 0.2, fmt: f3, better: 'up' }),
+      ch('홈런 비율', a.hrpct, b.hrpct, { unit: '%', min: 5, fmt: v => v.toFixed(1), better: 'up' }),
+      ch('삼진율', a.kpct, b.kpct, { unit: '%', min: 10, better: 'down' }),
+      ch('존 밖 스윙', a.chase, b.chase, { unit: '%', min: 12, better: 'down' }),
+      ch('존 안 스윙', a.zsw, b.zsw, { unit: '%', min: 12 }),
+      ch('초구 스윙', a.first, b.first, { unit: '%', min: 15 }),
+      ch('파워', a.power, b.power, { min: 12, better: 'up' }),
+      ch('컨택', a.contact, b.contact, { min: 12, better: 'up' }));
   }
   return { prev: prev.label, cur: cur.label, items: out.filter(Boolean) };
 }

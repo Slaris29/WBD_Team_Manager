@@ -143,10 +143,9 @@ export function IntelMini({ player, rich = false }) {
   if (!rich) return base;
   // 드래프트 목록용: 시즌별 한 줄 흐름 + 유형 + 달라짐 + 해체 분석 여부
   const hb = seasonHistory(player, 'bat'), hp = seasonHistory(player, 'pit');
-  const big = (k) => (changesOf(player, k)?.items || []).filter(x => x.flat || x.size >= 1.6).length > 0;
   return html`<div class="small muted">
-    ${hb.length > 0 && html`<div>타 ${hb.map((x, i) => html`${i ? ' → ' : ''}<span title=${x.label}>${x.label} <b class="tx">${fmt3(x.d.line?.OPS)}</b><span class="xs"> ${x.d.line?.PA ?? 0}타석</span></span>`)}${big('bat') ? html` <span class="pill chgd">크게 달라짐</span>` : ''}</div>`}
-    ${hp.length > 0 && html`<div>투 ${hp.map((x, i) => html`${i ? ' → ' : ''}<span>${x.label} <b class="tx">${fmt1(x.d.line?.ERA)}</b><span class="xs"> ${x.d.line?.IPdisp ?? '-'}이닝</span></span>`)} · ${(hp[hp.length - 1].d.scout?.arch || '').split('—')[0]}${big('pit') ? html` <span class="pill chgd">크게 달라짐</span>` : ''}</div>`}
+    ${hb.length > 0 && html`<div>타 ${hb.map((x, i) => html`${i ? ' → ' : ''}<span title=${x.label}>${x.label} <b class="tx">${fmt3(x.d.line?.OPS)}</b><span class="xs"> ${x.d.line?.PA ?? 0}타석</span></span>`)}</div>`}
+    ${hp.length > 0 && html`<div>투 ${hp.map((x, i) => html`${i ? ' → ' : ''}<span>${x.label} <b class="tx">${fmt1(x.d.line?.ERA)}</b><span class="xs"> ${x.d.line?.IPdisp ?? '-'}이닝</span></span>`)} · ${(hp[hp.length - 1].d.scout?.arch || '').split('—')[0]}</div>`}
     ${!hb.length && !hp.length && base}
     ${reportOf(player) && html`<a class="pill rep" href=${'#/report/' + reportOf(player).id} onClick=${e => e.stopPropagation()}>해체 분석 전문 →</a>`}
   </div>`;
@@ -197,7 +196,7 @@ export function IntelTable({ players, side, mine = false, showTeam = false, limi
   const cols = COLS[side];
   const [sort, setSort] = useState(defaultSort || (side === 'bat' ? 'OPS' : 'IP'));
   const [open, setOpen] = useState('');
-  let rows = players.map(p => { const st = statsOf(p); const d = side === 'bat' ? st.bat : st.pit; return d ? { p, d, l: d.line || {}, career: side === 'bat' ? st.batCareer : st.pitCareer, name: side === 'bat' ? st.bName : st.pName, nchg: (getScope() === 'season' && (changesOf(p, side)?.items || []).filter(x => x.flat || x.size >= 1.6).length) || 0 } : null; }).filter(Boolean);
+  let rows = players.map(p => { const st = statsOf(p); const d = side === 'bat' ? st.bat : st.pit; return d ? { p, d, l: d.line || {}, career: side === 'bat' ? st.batCareer : st.pitCareer, name: side === 'bat' ? st.bName : st.pName } : null; }).filter(Boolean);
   const sample = (r) => (side === 'bat' ? r.l.PA : r.l.IP) ?? 0;
   if (minSample) rows = rows.filter(r => sample(r) >= minSample);
   const dir = LOW_BETTER.has(sort) ? 1 : -1;
@@ -212,7 +211,7 @@ export function IntelTable({ players, side, mine = false, showTeam = false, limi
     ${rows.map((r, i) => { const t = showTeam && teamOf(r.p); const isOpen = open === r.p.id; return html`
       <tr class=${'click' + (isOpen ? ' open' : '') + (thin(r) ? ' low' : '')} onClick=${() => (expandable ? setOpen(isOpen ? '' : r.p.id) : onDetail && onDetail(r.p))}>
         <td class="num muted">${i + 1}</td>
-        <td><div class="row gap6"><${Photo} p=${r.p} size=${24} /><div><b>${r.p.name}</b>${r.career ? html` <span class="pill" title="이번 시즌 기록이 없거나 적어서 통산을 보여 줘요">통산</span>` : ''}${r.nchg ? html` <span class="pill chgd" title="지난 시즌과 달라진 점이 있어요. 눌러서 확인하세요">크게 달라짐</span>` : ''}
+        <td><div class="row gap6"><${Photo} p=${r.p} size=${24} /><div><b>${r.p.name}</b>${r.career ? html` <span class="pill" title="이번 시즌 기록이 없거나 적어서 통산을 보여 줘요">통산</span>` : ''}
           <div class="muted xs">${t ? html`<span style=${`color:${t.color}`}>${t.short || t.name}</span> · ` : ''}${(r.p.pos || []).slice(0, 3).join(' ') || ' '}${side === 'pit' && r.d.scout?.arch ? ' · ' + r.d.scout.arch.split('—')[0].trim() : ''}</div></div></div></td>
         ${cols.map(c => html`<td class=${'num' + (sort === c[0] ? ' on' : '')}>${cell(r.l, c)}</td>`)}
       </tr>
