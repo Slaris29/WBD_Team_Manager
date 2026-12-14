@@ -1,7 +1,7 @@
 // 해체 분석 전문: 목록(#/report) + 선수별 본문(#/report/<id>)
 import { html, useState, useEffect, useRef } from '../../vendor/htm-preact.mjs';
 import { useStore } from '../store.js';
-import { useAnalytics, allReports, norm } from '../data.js';
+import { useAnalytics, allReports, reportOf } from '../data.js';
 import { Card, Empty, Photo, go } from '../ui.js';
 
 const cache = {};
@@ -23,7 +23,8 @@ function Index() {
   const [q, setQ] = useState('');
   const [mineOnly, setMineOnly] = useState('all');
   const list = allReports();
-  const teamOf = (r) => { const keys = r.names.map(norm); const p = Object.values(s.players).find(x => keys.includes(norm(x.name)) || (x.aname && keys.includes(norm(x.aname)))); const t = p && s.teams.find(tm => tm.roster.includes(p.id)); return { p, t }; };
+  const owner = new Map(); Object.values(s.players).forEach(p => { const r = reportOf(p); if (r && !owner.has(r)) owner.set(r, p); });
+  const teamOf = (r) => { const p = owner.get(r); const t = p && s.teams.find(tm => tm.roster.includes(p.id)); return { p, t }; };
   const rows = list.map(r => ({ r, ...teamOf(r) })).filter(x => {
     if (q && !x.r.names.some(n => n.toLowerCase().includes(q.toLowerCase()))) return false;
     if (mineOnly !== 'all' && x.t?.id !== mineOnly) return false;

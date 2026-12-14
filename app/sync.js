@@ -1,7 +1,7 @@
 // 분석기 저장소의 경기 기록(원시 로그)을 직접 읽어 결과·투구수를 자동으로 채운다.
 // 손으로 넣는 건 계획과 메모뿐이 되도록 하는 게 목적.
 import { getState, update, uid } from './store.js';
-import { norm } from './data.js';
+import { makeIndex, findIn as findName } from './names.js';
 import { gameDate } from './slim.js';
 
 const LS_CACHE = 'wbd-tm-gamecache-v1';
@@ -69,9 +69,10 @@ async function fetchManifest(season) {
 export function applyParsed(list) {
   const s = getState();
   const nameToPid = {}; const pidTeam = {};
-  s.teams.forEach(t => t.roster.forEach(pid => { const p = s.players[pid]; if (!p) return; pidTeam[pid] = t.id; [p.name, p.aname].filter(Boolean).forEach(n => { nameToPid[norm(n)] = pid; }); }));
+  s.teams.forEach(t => t.roster.forEach(pid => { const p = s.players[pid]; if (!p) return; pidTeam[pid] = t.id; [p.name, p.aname].filter(Boolean).forEach(n => { nameToPid[n] = pid; }); }));
+  const pidIx = makeIndex(Object.keys(nameToPid), n => nameToPid[n]);
   const teamOfNames = (names) => {
-    const cnt = {}; names.forEach(n => { const pid = nameToPid[norm(n)]; if (pid) cnt[pidTeam[pid]] = (cnt[pidTeam[pid]] || 0) + 1; });
+    const cnt = {}; names.forEach(n => { const pid = findName(pidIx, n); if (pid) cnt[pidTeam[pid]] = (cnt[pidTeam[pid]] || 0) + 1; });
     const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
     return best && best[1] >= 2 ? best[0] : null;
   };
@@ -99,7 +100,7 @@ export function applyParsed(list) {
       if (!g.manualScore) { if (g.home === tB) { g.hs = String(pg.sb); g.as = String(pg.sa); } else { g.hs = String(pg.sa); g.as = String(pg.sb); } g.auto = true; }
       g.pitch ||= {};
       [[pg.pa, tA], [pg.pb, tB]].forEach(([map, tid]) => Object.entries(map).forEach(([n, c]) => {
-        const pid = nameToPid[norm(n)];
+        const pid = findName(pidIx, n);
         if (pid && pidTeam[pid] === tid) g.pitch[pid] = c; else rep.unknown.add(n);
       }));
       // 팀 약칭이 비어 있으면 파일 이름의 팀 코드로 채움

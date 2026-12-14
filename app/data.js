@@ -3,6 +3,7 @@ import { useState, useEffect } from '../vendor/htm-preact.mjs';
 import { slimAnalytics } from './slim.js';
 
 import { getState } from './store.js';
+import { norm, makeIndex, findIn as findName } from './names.js';
 
 // 기록 스냅샷은 두 벌: season(이번 시즌 = 설정에서 고른 분석기 기간) · career(통산, 드래프트용)
 const LS = { career: 'wbd-tm-analytics', season: 'wbd-tm-analytics-season' };
@@ -12,15 +13,14 @@ let careerLoading = null, seasonLoading = null, seasonKey = null;
 const subs = new Set();
 const emit = () => subs.forEach(f => f());
 
-export const norm = (s) => String(s || '').toLowerCase().normalize('NFKC').replace(/[\s_\-~.·・、,。ʚɞ˗ˋˏˎˊ「」『』()（）]/g, '');
+export { norm };
 export const groupsKey = (groups) => [...(groups || [])].sort().join('+').replace(/[^\w+]+/g, '_');
 const curKey = () => groupsKey(getState().season.analyzerGroups);
 
 function buildIndex(k) {
-  const a = snaps[k]; idx[k] = { b: {}, p: {} };
+  const a = snaps[k]; idx[k] = { b: makeIndex([]), p: makeIndex([]) };
   if (!a) return;
-  Object.keys(a.batters || {}).forEach(n => { idx[k].b[norm(n)] = n; });
-  Object.keys(a.pitchers || {}).forEach(n => { idx[k].p[norm(n)] = n; });
+  idx[k].b = makeIndex(Object.keys(a.batters || {})); idx[k].p = makeIndex(Object.keys(a.pitchers || {}));
 }
 
 function loadCareer() {
@@ -46,7 +46,7 @@ function loadHist() {
       const list = r.ok ? await r.json() : [];
       hist = (await Promise.all(list.map(async e => { try { const x = await fetch(`data/season/${e.key}.json`, { cache: 'no-cache' }); return x.ok ? { ...e, data: await x.json() } : null; } catch (err) { return null; } }))).filter(Boolean);
     } catch (e) { hist = []; }
-    try { const r = await fetch('data/reports.json', { cache: 'no-cache' }); if (r.ok) { reports = (await r.json()).reports || []; repIdx = {}; reports.forEach(x => (x.names || []).forEach(n => { repIdx[norm(n)] = x; })); } } catch (e) { /* 리포트 없음 */ }
+    try { const r = await fetch('data/reports.json', { cache: 'no-cache' }); if (r.ok) { reports = (await r.json()).reports || []; const byName = {}; reports.forEach(x => (x.names || []).forEach(n => { byName[n] = x; })); repIdx = makeIndex(Object.keys(byName), n => byName[n]); } } catch (e) { /* 리포트 없음 */ }
   })();
   return histLoading;
 }
@@ -68,9 +68,8 @@ const findIn = (a, player, kind) => {
   if (!a || !player) return null;
   const src = kind === 'pit' ? a.pitchers : a.batters; if (!src) return null;
   for (const k of [player.aname, player.name].filter(Boolean)) { if (src[k]) return src[k]; }
-  const want = [player.aname, player.name].filter(Boolean).map(norm);
-  if (!a._idx) { a._idx = { bat: {}, pit: {} }; Object.keys(a.batters || {}).forEach(n => { a._idx.bat[norm(n)] = n; }); Object.keys(a.pitchers || {}).forEach(n => { a._idx.pit[norm(n)] = n; }); Object.defineProperty(a, '_idx', { enumerable: false }); }
-  for (const w of want) { const n = a._idx[kind][w]; if (n) return src[n]; }
+  if (!a._idx) { Object.defineProperty(a, '_idx', { enumerable: false, value: { bat: makeIndex(Object.keys(a.batters || {})), pit: makeIndex(Object.keys(a.pitchers || {})) } }); }
+  for (const w of [player.aname, player.name].filter(Boolean)) { const n = findName(a._idx[kind], w); if (n) return src[n]; }
   return null;
 };
 // 시즌별 기록 흐름: [{label, d, current}] (옛 시즌 → 이번 시즌)
@@ -91,7 +90,7 @@ export const allReports = () => reports || [];
 export function reportOf(player) {
   if (!repIdx || !player) return null;
   const n = analyzerNames(player);
-  for (const k of [player.aname, player.name, n.b, n.p].filter(Boolean)) { const r = repIdx[norm(k)]; if (r) return r; }
+  for (const k of [player.aname, player.name, n.b, n.p].filter(Boolean)) { const r = findName(repIdx, k); if (r) return r; }
   return null;
 }
 export function loadAnalytics() { return Promise.all([loadCareer(), loadSeason()]); }
@@ -132,8 +131,8 @@ function lookup(k, player) {
   const keys = [player.aname, player.name].filter(Boolean);
   let b = null, p = null;
   for (const key of keys) {
-    if (!b) b = a.batters?.[key] ? key : idx[k].b[norm(key)] || null;
-    if (!p) p = a.pitchers?.[key] ? key : idx[k].p[norm(key)] || null;
+    if (!b) b = a.batters?.[key] ? key : findName(idx[k].b, key);
+    if (!p) p = a.pitchers?.[key] ? key : findName(idx[k].p, key);
   }
   return { b, p };
 }
