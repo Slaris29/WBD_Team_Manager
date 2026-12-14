@@ -7,6 +7,7 @@ import { Match } from './views/match.js';
 import { Team } from './views/team.js';
 import { League } from './views/league.js';
 import { Draft } from './views/draft.js';
+import { Report } from './views/report.js';
 import { Settings, startTestSeason } from './views/settings.js';
 
 // 감독이 하는 일 기준 4개 화면 (+ 설정)
@@ -15,6 +16,7 @@ const NAV = [
   ['team', '👥', '우리 팀', Team],
   ['league', '🏆', '리그', League],
   ['draft', '📋', '드래프트', Draft],
+  ['report', '📖', '해체분석', Report],
   ['settings', '⚙️', '설정', Settings],
 ];
 

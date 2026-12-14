@@ -86,6 +86,7 @@ export function seasonHistory(player, kind) {
 }
 export const seasonList = () => (hist || []).map(h => ({ key: h.key, label: h.label, current: h.key === curKey() }));
 export const careerOf = (player, kind) => findIn(snaps.career, player, kind);
+export const allReports = () => reports || [];
 // 해체 분석 요약 (data/reports.json)
 export function reportOf(player) {
   if (!repIdx || !player) return null;
