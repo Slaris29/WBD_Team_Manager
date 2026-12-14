@@ -1,0 +1,74 @@
+import { html, useState, useEffect } from '../../vendor/htm-preact.mjs';
+import { useStore, update, uid, getState, replaceState, defaultState, downloadJSON, readFileJSON, makeShareLink, STORAGE_KEY } from '../store.js';
+import { useAnalytics, importAnalyticsFile, resetAnalytics, loadAnalyzerManifest } from '../data.js';
+import { Card, FileButton } from '../ui.js';
+import { loadSample } from './home.js';
+
+export function Settings() {
+  const s = useStore();
+  const an = useAnalytics();
+  const [groups, setGroups] = useState(null);
+  const [link, setLink] = useState('');
+  const S = (fn) => update(x => { fn(x.season); });
+  useEffect(() => { loadAnalyzerManifest(s.season).then(setGroups); }, []);
+  const share = async () => {
+    try { const u = await makeShareLink(getState()); setLink(u); await navigator.clipboard?.writeText(u); } catch (e) { alert('링크를 못 만들었어요: ' + e.message); }
+  };
+  return html`<div>
+    <h2>설정 · 데이터</h2>
+    <div class="grid2">
+      <${Card} title="시즌 규칙">
+        <label class="field"><span>시즌 이름</span><input class="input w100" value=${s.season.name} onInput=${e => S(x => { x.name = e.target.value; })} /></label>
+        <div class="two">
+          <label class="field"><span>라운드당 투수 1명 투구수 한도</span><input class="input w100" type="number" value=${s.season.pitchLimit} onInput=${e => S(x => { x.pitchLimit = Number(e.target.value) || 0; })} /></label>
+          <div class="field"><span>빠른 선택</span><div class="row gap4"><button class="btn sm" onClick=${() => S(x => { x.pitchLimit = 150; })}>7팀 · 150구</button><button class="btn sm" onClick=${() => S(x => { x.pitchLimit = 200; })}>9팀 · 200구</button></div></div>
+        </div>
+        <label class="row gap6 small"><input type="checkbox" checked=${s.season.heavy.on} onChange=${e => S(x => { x.heavy.on = e.target.checked; })} /> 한 경기에 많이 던지면 추가 차감 (26 Summer 방식)</label>
+        ${s.season.heavy.on && html`<div class="row gap6 small mt6 wrap">한 경기 <input class="input sm" type="number" style="width:60px" value=${s.season.heavy.threshold} onInput=${e => S(x => { x.heavy.threshold = Number(e.target.value) || 0; })} />구를 넘는 부분은
+          <input class="input sm" type="number" style="width:60px" value=${s.season.heavy.pct} onInput=${e => S(x => { x.heavy.pct = Number(e.target.value) || 0; })} />% 더 차감</div>
+          <div class="small muted mt4">정확한 공식은 새 시즌 규칙이 나오면 맞춰서 바꿀게요. 지금은 대략적인 계산용이에요.</div>`}
+        <div class="field mt12"><span>라운드 기간 (경기 날짜로 라운드를 자동 판별)</span>
+          ${s.season.rounds.map((r, i) => html`<div class="row gap4 mt4 wrap">
+            <input class="input sm" style="width:90px" value=${r.name} onInput=${e => S(x => { x.rounds[i].name = e.target.value; })} />
+            <input class="input sm" type="date" value=${r.start} onInput=${e => S(x => { x.rounds[i].start = e.target.value; })} /> ~
+            <input class="input sm" type="date" value=${r.end} onInput=${e => S(x => { x.rounds[i].end = e.target.value; })} />
+            <button class="btn sm ghost" onClick=${() => S(x => { x.rounds.splice(i, 1); })}>✕</button></div>`)}
+          <button class="btn sm mt4" onClick=${() => S(x => { x.rounds.push({ id: uid('r'), name: (x.rounds.length + 1) + '라운드', start: '', end: '' }); })}>+ 라운드</button>
+        </div>
+      <//>
+
+      <${Card} title="분석기 연동">
+        <div class="small">지금 쓰는 선수 기록: <b>${an ? an.label : '없음'}</b> ${an && html`<span class="muted">(타자 ${Object.keys(an.batters || {}).length} · 투수 ${Object.keys(an.pitchers || {}).length} · 경기 ${an.games?.length || 0}${an._source === 'import' ? ' · 내가 가져온 파일' : ' · 사이트 기본'})</span>`}</div>
+        <div class="row gap6 wrap mt6">
+          <${FileButton} label="📥 분석기 내보내기 JSON 가져오기" cls="btn pri" onFile=${async f => { try { const a = await importAnalyticsFile(f); alert(`가져왔어요: 타자 ${Object.keys(a.batters).length}명 · 투수 ${Object.keys(a.pitchers).length}명`); } catch (e) { alert('가져오기 실패: ' + e.message); } }} />
+          ${an?._source === 'import' && html`<button class="btn" onClick=${() => resetAnalytics()}>사이트 기본 기록으로 되돌리기</button>`}
+          ${an && html`<button class="btn" onClick=${() => { const { _source, ...rest } = an; downloadJSON(rest, 'analytics.json'); }}>줄인 파일 저장 (data/analytics.json 교체용)</button>`}
+        </div>
+        <div class="small muted mt6">분석기에서 원하는 기간(시즌)만 켠 뒤 "내보내기 → 분석 데이터 풀 패키지"로 받은 JSON을 여기에 넣으면, 강점·약점·공략법이 그 기간 기준으로 바뀌어요. 이 브라우저에만 저장되고, 모두에게 적용하려면 "줄인 파일 저장"으로 받은 파일을 저장소의 data/analytics.json에 올리면 돼요.</div>
+        <label class="field mt12"><span>분석기 주소</span><input class="input w100" value=${s.season.analyzerUrl} onInput=${e => S(x => { x.analyzerUrl = e.target.value; })} /></label>
+        <div class="field"><span>"분석기에서 보기"를 누를 때 자동으로 켤 기간 (아무것도 안 고르면 분석기 기본 상태 그대로)</span>
+          ${groups === null ? html`<div class="small muted">분석기 경기 목록 불러오는 중…</div>` : groups.length === 0 ? html`<div class="small muted">분석기 경기 목록을 못 불러왔어요.</div>`
+            : groups.map(g => html`<label class="row gap6 small" style="padding:2px 0"><input type="checkbox" checked=${s.season.analyzerGroups.includes(g.id)} onChange=${e => S(x => { x.analyzerGroups = e.target.checked ? [...x.analyzerGroups, g.id] : x.analyzerGroups.filter(z => z !== g.id); })} /> ${g.name} <span class="muted">${g.category} · ${g.files}경기</span></label>`)}
+        </div>
+      <//>
+
+      <${Card} title="백업 · 팀원 공유">
+        <div class="row gap6 wrap">
+          <button class="btn pri" onClick=${() => downloadJSON(getState(), `wbd-team-${new Date().toISOString().slice(0, 10)}.json`)}>💾 백업 파일 저장</button>
+          <${FileButton} label="📂 백업 파일 불러오기" onFile=${async f => { try { const o = await readFileJSON(f); if (!o.teams || !o.players) throw new Error('팀 운영 센터 백업 파일이 아니에요'); if (confirm('지금 데이터를 이 파일 내용으로 바꿀까요?')) replaceState(o); } catch (e) { alert('불러오기 실패: ' + e.message); } }} />
+          <button class="btn" onClick=${share}>🔗 공유 링크 만들기</button>
+        </div>
+        ${link && html`<div class="mt6"><input class="input w100 small" readonly value=${link} onFocus=${e => e.target.select()} /><div class="small muted mt4">링크를 복사했어요 (${Math.round(link.length / 1024)}KB). 팀원이 이 링크로 열면 지금 로스터·일정·라인업·작전을 그대로 볼 수 있어요. 링크는 만든 시점의 복사본이라, 고친 뒤에는 새로 만들어 보내야 해요. 디스코드에서 링크가 너무 길다고 하면 백업 파일을 보내 주세요.</div></div>`}
+        <div class="small muted mt6">데이터는 이 브라우저에만 저장돼요. 브라우저 기록을 지우면 사라지니 가끔 백업해 주세요.</div>
+      <//>
+
+      <${Card} title="기타">
+        <div class="row gap6 wrap">
+          <button class="btn" onClick=${() => { if (confirm('지금 데이터를 예시 데이터(26 Summer 로스터)로 바꿀까요?')) loadSample(); }}>예시 데이터 불러오기</button>
+          <a class="btn" href="legacy/v1.html" target="_blank">예전 버전 열기</a>
+          <button class="btn danger" onClick=${() => { if (confirm('모든 데이터를 지우고 처음 상태로 돌릴까요? 되돌릴 수 없어요. (먼저 백업 권장)')) { localStorage.removeItem(STORAGE_KEY); replaceState(defaultState()); } }}>전체 초기화</button>
+        </div>
+      <//>
+    </div>
+  </div>`;
+}
