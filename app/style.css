@@ -169,3 +169,23 @@ textarea.input{resize:vertical}
 @media(max-width:760px){.scope button{padding:4px 7px;font-size:11px}.top{flex-wrap:wrap}}
 .tx{color:var(--tx)}.pill.rep{background:#6366f122;color:#c7d2fe}
 .tbl.stat tr.tot td{border-top:1px solid var(--bd);font-weight:600;color:var(--mu)}
+
+/* ---- 해체 분석 전문 ---- */
+.rep-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.rep-card{display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;color:inherit;text-decoration:none}
+.rep-card:hover{border-color:#6366f1}.clamp3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5}
+a.pill.rep{text-decoration:none}a.pill.rep:hover{background:#6366f144}
+.doc-grid{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:start}
+.doc-toc{position:sticky;top:70px;display:flex;flex-direction:column;gap:2px;font-size:12.5px;max-height:calc(100vh - 90px);overflow:auto}
+.doc-toc a{padding:5px 8px;border-radius:6px;color:var(--mu);cursor:pointer;line-height:1.35}.doc-toc a:hover{background:#1a2232;color:var(--tx)}
+.doc{padding:22px 26px;max-width:860px;font-size:14.5px;line-height:1.75}
+.doc h1{font-size:22px;margin:0 0 8px}.doc h1 .muted{font-size:14px;font-weight:500}
+.doc-lead{color:var(--mu);font-size:13px;border-left:3px solid var(--bd);padding-left:10px;margin:0 0 14px}
+.doc h2{font-size:18px;margin:28px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--bd);scroll-margin-top:70px}
+.doc h3{font-size:15px;margin:20px 0 6px;color:#c7d2fe}
+.doc p{margin:8px 0}.doc p.num{padding-left:14px;border-left:2px solid #6366f155}
+.doc ul{margin:6px 0;padding-left:20px}.doc li{margin:3px 0}
+.doc table{border-collapse:collapse;margin:10px 0;font-size:13px;min-width:60%}
+.doc th,.doc td{border:1px solid #253044;padding:5px 9px;text-align:left;vertical-align:top}
+.doc thead th{background:#1a2232;color:var(--mu);font-weight:600;white-space:nowrap}.doc tbody th{font-weight:600;background:#151c29}
+@media(max-width:860px){.doc-grid{grid-template-columns:1fr}.doc-toc{position:static;flex-direction:row;flex-wrap:wrap;max-height:none}.doc-toc a{background:#151c29}.doc{padding:14px}}

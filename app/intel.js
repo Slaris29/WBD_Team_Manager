@@ -64,7 +64,7 @@ export function ReportBox({ player, mode = 'vs' }) {
   if (!r) return null;
   const L = (title, arr, n) => (arr || []).length > 0 && html`<div class="rep-sec"><div class="sec-l">${title}</div><ul>${arr.slice(0, n).map(x => html`<li>${x}</li>`)}</ul></div>`;
   return html`<div class="report">
-    <div class="report-h"><b>해체 분석</b> <span class="muted small">${r.kind} · 지난 시즌까지 기준</span></div>
+    <div class="report-h row between"><span><b>해체 분석</b> <span class="muted small">${r.kind} · 지난 시즌까지 기준</span></span>${r.id && html`<a class="link small" href=${'#/report/' + r.id} onClick=${e => e.stopPropagation()}>전문 보기 →</a>`}</div>
     ${mode === 'full' && r.concl && html`<div class="small" style="margin-bottom:6px">${r.concl}</div>`}
     ${mode !== 'own' && L('리그가 상대한 방법', r.vs, mode === 'full' ? 5 : 3)}
     ${mode !== 'own' && L('약점', r.weak, mode === 'full' ? 6 : 3)}
@@ -148,7 +148,7 @@ export function IntelMini({ player, rich = false }) {
     ${hb.length > 0 && html`<div>타 ${hb.map((x, i) => html`${i ? ' → ' : ''}<span title=${x.label}>${x.label} <b class="tx">${fmt3(x.d.line?.OPS)}</b><span class="xs"> ${x.d.line?.PA ?? 0}타석</span></span>`)}${big('bat') ? html` <span class="pill chgd">크게 달라짐</span>` : ''}</div>`}
     ${hp.length > 0 && html`<div>투 ${hp.map((x, i) => html`${i ? ' → ' : ''}<span>${x.label} <b class="tx">${fmt1(x.d.line?.ERA)}</b><span class="xs"> ${x.d.line?.IPdisp ?? '-'}이닝</span></span>`)} · ${(hp[hp.length - 1].d.scout?.arch || '').split('—')[0]}${big('pit') ? html` <span class="pill chgd">크게 달라짐</span>` : ''}</div>`}
     ${!hb.length && !hp.length && base}
-    ${reportOf(player) && html`<span class="pill rep">해체 분석</span>`}
+    ${reportOf(player) && html`<a class="pill rep" href=${'#/report/' + reportOf(player).id} onClick=${e => e.stopPropagation()}>해체 분석 전문 →</a>`}
   </div>`;
 }
 
