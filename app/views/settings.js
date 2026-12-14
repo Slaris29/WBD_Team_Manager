@@ -1,6 +1,6 @@
 import { html, useState, useEffect } from '../../vendor/htm-preact.mjs';
 import { useStore, update, uid, getState, replaceState, defaultState, downloadJSON, readFileJSON, makeShareLink, STORAGE_KEY } from '../store.js';
-import { useAnalytics, importAnalyticsFile, resetAnalytics, loadAnalyzerManifest } from '../data.js';
+import { useAnalytics, importAnalyticsFile, resetAnalytics, loadAnalyzerManifest, groupsKey } from '../data.js';
 import { syncFromAnalyzer, runSync } from '../sync.js';
 import { Card, FileButton } from '../ui.js';
 
@@ -58,13 +58,15 @@ export function Settings() {
           <span class="small muted">${s.meta?.lastSync ? '마지막: ' + s.meta.lastSync.slice(0, 16).replace('T', ' ') : '아직 안 함'}</span></div>
         <div class="small muted mt6">분석기 저장소에 경기 파일이 올라오면, 선수 이름으로 어느 팀 경기인지 찾아서 점수와 투수별 투구수를 넣어요. 손으로 고친 점수는 덮어쓰지 않아요.</div>
         <hr />
-        <div class="small">선수 강점·약점 기록: <b>${an ? an.label : '없음'}</b> ${an && html`<span class="muted">(타자 ${Object.keys(an.batters || {}).length} · 투수 ${Object.keys(an.pitchers || {}).length}${an._source === 'import' ? ' · 내가 가져온 파일' : ' · 사이트 기본'})</span>`}</div>
-        <div class="row gap6 wrap mt6">
-          <${FileButton} label="📥 분석기 내보내기 JSON 가져오기" onFile=${async f => { try { const a = await importAnalyticsFile(f); alert(`가져왔어요: 타자 ${Object.keys(a.batters).length}명 · 투수 ${Object.keys(a.pitchers).length}명`); } catch (e) { alert('가져오기 실패: ' + e.message); } }} />
-          ${an?._source === 'import' && html`<button class="btn" onClick=${() => resetAnalytics()}>사이트 기본으로 되돌리기</button>`}
-          ${an && html`<button class="btn" onClick=${() => { const { _source, ...rest } = an; downloadJSON(rest, 'analytics.json'); }}>줄인 파일 저장</button>`}
-        </div>
-        <div class="small muted mt6">강점·약점·공략법은 분석기의 계산 결과라서, 분석기에서 원하는 기간만 켜고 "내보내기 → 분석 데이터 풀 패키지"로 받은 파일을 넣어야 바뀌어요. "줄인 파일 저장"으로 받은 파일을 저장소 data/analytics.json에 올리면 모두에게 적용돼요.</div>
+        <div class="small"><b>선수 기록 (강점·약점·공략법)</b> <span class="muted">화면 위 "이번 시즌 / 통산"으로 바꿔 볼 수 있고, 드래프트 화면은 늘 통산이에요.</span></div>
+        ${[['season', '이번 시즌', an.season], ['career', '통산', an.career]].map(([k, name, a]) => html`<div class="mt6">
+          <div class="small">${name}: <b>${a ? a.label : k === 'season' ? '없음 (통산으로 대신 보여 줘요)' : '없음'}</b> ${a && html`<span class="muted">(타자 ${Object.keys(a.batters || {}).length} · 투수 ${Object.keys(a.pitchers || {}).length} · 경기 ${(a.games || []).length}${a._source === 'import' ? ' · 내가 가져온 파일' : ' · 사이트 기본'})</span>`}</div>
+          <div class="row gap6 wrap mt4">
+            <${FileButton} label=${`📥 ${name} 기록 가져오기`} onFile=${async f => { try { const x = await importAnalyticsFile(f, k); alert(`가져왔어요: 타자 ${Object.keys(x.batters).length}명 · 투수 ${Object.keys(x.pitchers).length}명`); } catch (e) { alert('가져오기 실패: ' + e.message); } }} />
+            ${a?._source === 'import' && html`<button class="btn" onClick=${() => resetAnalytics(k)}>사이트 기본으로 되돌리기</button>`}
+            ${a && html`<button class="btn" onClick=${() => { const { _source, _key, ...rest } = a; downloadJSON(rest, k === 'season' ? `${groupsKey(s.season.analyzerGroups) || 'season'}.json` : 'analytics.json'); }}>줄인 파일 저장</button>`}
+          </div></div>`)}
+        <div class="small muted mt6">강점·약점은 분석기가 계산한 결과라서 경기 기록 동기화만으로는 바뀌지 않아요. 분석기에서 이번 시즌 경기만 켜고 "내보내기 → 분석 데이터 풀 패키지"로 받은 파일을 "이번 시즌 기록 가져오기"에 넣으면 갱신돼요. "줄인 파일 저장"으로 받은 파일을 저장소의 data/season/ 폴더(통산은 data/analytics.json)에 올리면 모두에게 적용돼요.</div>
         <label class="field mt12"><span>분석기 주소</span><input class="input w100" value=${s.season.analyzerUrl} onInput=${e => S(x => { x.analyzerUrl = e.target.value; })} /></label>
       <//>
 
