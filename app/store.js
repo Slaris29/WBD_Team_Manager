@@ -30,8 +30,7 @@ export function defaultState() {
     teams: [],                     // {id,name,short,color,managerId,roster:[pid]}
     draft: { order: [], picks: [] },
     games: [],                     // {id,date,round,stage,home,away,hs,as,note,pitch:{pid:n},plan:{...}}
-    lineups: {},                   // teamId → [{id,name,field,order,bench,memo}]
-    depth: {},                     // teamId → {pos:[pid]}
+    lineups: {},                   // teamId → [{id,name,field,subs,order,memo}]  field=주전, subs=백업(뎁스)
     oppNotes: {},                  // teamId → 메모
     meta: { createdAt: new Date().toISOString() },
   };
@@ -50,6 +49,7 @@ function migrate(s) {
   const d = defaultState();
   const out = { ...d, ...s, season: { ...d.season, ...(s.season || {}), heavy: { ...d.season.heavy, ...(s.season?.heavy || {}) } } };
   out.draft = { ...d.draft, ...(s.draft || {}) };
+  out.meta = { ...(s.meta || {}) };
   return out;
 }
 
@@ -104,6 +104,12 @@ export function roundOfDate(s, date) {
   return s.season.rounds.find(r => r.start && r.end && date >= r.start && date <= r.end) || null;
 }
 
+// 테스트 모드에서는 "오늘"을 가상 날짜로 바꿔, 그 뒤 경기는 아직 안 한 것으로 본다
+export const today = (s) => s.meta?.debugDate || new Date().toISOString().slice(0, 10);
+export const inFuture = (s, g) => !!(s.meta?.debugDate && g.date && g.date > s.meta.debugDate);
+export const hasScore = (s, g) => !inFuture(s, g) && g.hs !== '' && g.as !== '' && g.hs != null && g.as != null;
+export const isDone = (s, g) => !inFuture(s, g) && (hasScore(s, g) || Object.values(g.pitch || {}).some(Boolean));
+
 // 투구수 한도 계산: heavy 규칙이 켜져 있으면 기준 초과분에 가중치
 export function chargedPitches(s, n) {
   n = Number(n) || 0;
@@ -112,26 +118,11 @@ export function chargedPitches(s, n) {
   return Math.round(h.threshold + (n - h.threshold) * (1 + (Number(h.pct) || 0) / 100));
 }
 
-// 라운드별 투수 사용량: {roundId: {pid: {raw, charged, games}}}
-export function pitchUsage(s, tid) {
-  const out = {};
-  s.games.forEach(g => {
-    if (tid && g.home !== tid && g.away !== tid) return;
-    const rid = g.round || roundOfDate(s, g.date)?.id || '_';
-    Object.entries(g.pitch || {}).forEach(([pid, n]) => {
-      if (!n) return;
-      const o = ((out[rid] ||= {})[pid] ||= { raw: 0, charged: 0, games: 0 });
-      o.raw += Number(n) || 0; o.charged += chargedPitches(s, n); o.games += 1;
-    });
-  });
-  return out;
-}
-
 // ---- 순위표 ----
 export function standings(s, stage = 'regular') {
   const rows = {};
   s.teams.forEach(t => { rows[t.id] = { tid: t.id, W: 0, L: 0, T: 0, RF: 0, RA: 0, G: 0, streak: '' }; });
-  const played = s.games.filter(g => (g.stage || 'regular') === stage && g.hs !== '' && g.as !== '' && g.hs != null && g.as != null)
+  const played = s.games.filter(g => (g.stage || 'regular') === stage && hasScore(s, g))
     .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   played.forEach(g => {
     const hs = Number(g.hs), as = Number(g.as);

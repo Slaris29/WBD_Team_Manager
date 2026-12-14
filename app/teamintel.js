@@ -18,7 +18,8 @@ function avgStats(list, weightKey) {
 export function teamProfile(s, tid) {
   const roster = rosterOf(s, tid);
   const rows = roster.map(p => ({ p, ...statsOf(p) }));
-  const bats = rows.filter(r => r.bat).sort((a, b) => (b.bat.ovr ?? 0) - (a.bat.ovr ?? 0));
+  // 표본 적은 선수는 뒤로, 그다음 OVR 순
+  const bats = rows.filter(r => r.bat).sort((a, b) => (a.bat.lowData ? 1 : 0) - (b.bat.lowData ? 1 : 0) || (b.bat.ovr ?? 0) - (a.bat.ovr ?? 0));
   const pits = rows.filter(r => r.pit).sort((a, b) => (b.pit.line?.pitches ?? 0) - (a.pit.line?.pitches ?? 0));
   const lgB = leagueCardAvg('bat'), lgP = leagueCardAvg('pit');
   const tb = avgStats(bats.map(r => r.bat), 'PA'), tp = avgStats(pits.map(r => r.pit), 'pitches');
